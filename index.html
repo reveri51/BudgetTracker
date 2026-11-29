@@ -57,40 +57,37 @@
       color: #19478a;
     }
 
-    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
     .budget-card .value { font-size: 1.15rem; font-weight: 700; margin-top: 0.25rem; }
-    .budget-card .subtext {
-  font-size: 0.78rem;
-  color: #666;
-  margin-top: 0.35rem;
-}
+    .budget-card .subtext { font-size: 0.78rem; color: #666; margin-top: 0.35rem; }
 
-.progress-track {
-  width: 100%;
-  height: 8px;
-  background: #eceff1;
-  border-radius: 999px;
-  overflow: hidden;
-  margin-top: 0.5rem;
-}
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #eceff1;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
 
-.progress-fill {
-  height: 100%;
-  width: 0%;
-  background: #2e7d32;
-  border-radius: 999px;
-  transition: width 0.25s ease, background-color 0.25s ease;
-}
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #2e7d32;
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
 
-.progress-fill.warn {
-  background: #ed6c02;
-}
+    .progress-fill.warn {
+      background: #ed6c02;
+    }
 
-.progress-fill.over {
-  background: #c62828;
-}
+    .progress-fill.over {
+      background: #c62828;
+    }
+
     .filter-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
     .filter-bar input { flex: 1; min-width: 180px; }
     table { width: 100%; border-collapse: collapse; }
@@ -137,10 +134,9 @@
     <select id="type">
       <option value="Expense">Expense</option>
       <option value="Income">Income</option>
-      <option value="Savings">Savings</option>
     </select>
 
-    <!-- Shown for Expense / Savings -->
+    <!-- Shown for Expense -->
     <select id="budgetType" required>
       <option value="" disabled selected>Select Budget Type</option>
       <option value="House Utility bills">House Utility bills</option>
@@ -228,7 +224,6 @@
       <option value="ALL">All Types</option>
       <option value="Income">Income</option>
       <option value="Expense">Expense</option>
-      <option value="Savings">Savings</option>
     </select>
 
     <select id="filterBudget">
@@ -338,44 +333,44 @@
     toggleModeUI();
 
     function renderBudgetBreakdown(byBudget = {}) {
-  const container = document.getElementById('budgetBreakdown');
-  container.innerHTML = '';
+      const container = document.getElementById('budgetBreakdown');
+      container.innerHTML = '';
 
-  const keys = Array.from(new Set([...DEFAULT_BUDGETS, ...Object.keys(byBudget)]));
-  keys.forEach((name) => {
-    const stats = byBudget[name] || { income: 0, expense: 0, remaining: 0 };
-    const income = Number(stats.income) || 0;
-    const expense = Number(stats.expense) || 0;
-    const remaining = Number(stats.remaining ?? (income - expense));
+      const keys = Array.from(new Set([...DEFAULT_BUDGETS, ...Object.keys(byBudget)]));
+      keys.forEach((name) => {
+        const stats = byBudget[name] || { income: 0, expense: 0, remaining: 0 };
+        const income = Number(stats.income) || 0;
+        const expense = Number(stats.expense) || 0;
+        const remaining = Number(stats.remaining ?? (income - expense));
 
-    let pct = 0;
-    if (income > 0) {
-      pct = (expense / income) * 100;
-    } else if (expense > 0) {
-      pct = 100;
+        let pct = 0;
+        if (income > 0) {
+          pct = (expense / income) * 100;
+        } else if (expense > 0) {
+          pct = 100;
+        }
+
+        const clampedWidth = Math.max(0, Math.min(pct, 100));
+        let stateClass = '';
+        if (remaining < 0 || pct >= 100) {
+          stateClass = 'over';
+        } else if (pct >= 80) {
+          stateClass = 'warn';
+        }
+
+        const card = document.createElement('div');
+        card.className = 'budget-card';
+        card.innerHTML = `
+          <div class="label">${name}</div>
+          <div class="value">${formatMoney(remaining)}</div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill ${stateClass}" style="width: ${clampedWidth.toFixed(1)}%;"></div>
+          </div>
+          <div class="subtext">Used: ${formatMoney(expense)} / ${formatMoney(income)} (${Math.round(pct)}%)</div>
+        `;
+        container.appendChild(card);
+      });
     }
-
-    const clampedWidth = Math.max(0, Math.min(pct, 100));
-    let stateClass = '';
-    if (remaining < 0 || pct >= 100) {
-      stateClass = 'over';
-    } else if (pct >= 80) {
-      stateClass = 'warn';
-    }
-
-    const card = document.createElement('div');
-    card.className = 'budget-card';
-    card.innerHTML = `
-      <div class="label">${name}</div>
-      <div class="value">${formatMoney(remaining)}</div>
-      <div class="progress-track" aria-hidden="true">
-        <div class="progress-fill ${stateClass}" style="width: ${clampedWidth.toFixed(1)}%;"></div>
-      </div>
-      <div class="subtext">Used: ${formatMoney(expense)} / ${formatMoney(income)} (${Math.round(pct)}%)</div>
-    `;
-    container.appendChild(card);
-  });
-}
 
     function renderTransactions() {
       const tbody = document.getElementById('txList');
