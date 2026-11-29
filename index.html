@@ -64,6 +64,7 @@
     <select id="type">
       <option value="Expense">Expense</option>
       <option value="Income">Income</option>
+      <option value="Savings">Savings</option>
     </select>
 
     <!-- Shown for Expense -->
@@ -134,6 +135,7 @@
       <option value="ALL">All Types</option>
       <option value="Income">Income</option>
       <option value="Expense">Expense</option>
+      <option value="Savings">Savings</option>
     </select>
 
     <select id="filterBudget">
@@ -228,12 +230,12 @@
     }
 
     function toggleModeUI() {
-      const isIncome = typeSelect.value === 'Income';
-      splitBox.classList.toggle('active', isIncome);
-      budgetSelect.style.display = isIncome ? 'none' : '';
-      budgetSelect.required = !isIncome;
-      updateSplitStatus();
-    }
+  const isIncome = typeSelect.value === 'Income';
+  splitBox.classList.toggle('active', isIncome);
+  budgetSelect.style.display = isIncome ? 'none' : '';
+  budgetSelect.required = !isIncome;
+  updateSplitStatus();
+}
 
     typeSelect.addEventListener('change', toggleModeUI);
     amountInput.addEventListener('input', updateSplitStatus);
@@ -360,15 +362,15 @@
           splits
         };
       } else {
-        payload = {
-          date: dateInput.value,
-          type: 'Expense',
-          budgetType: budgetSelect.value,
-          category: document.getElementById('category').value.trim(),
-          description: document.getElementById('description').value.trim(),
-          amount: totalAmount
-        };
-      }
+  payload = {
+    date: dateInput.value,
+    type: typeSelect.value, // 'Expense' or 'Savings'
+    budgetType: budgetSelect.value,
+    category: document.getElementById('category').value.trim(),
+    description: document.getElementById('description').value.trim(),
+    amount: totalAmount
+  };
+}
 
       submitBtn.disabled = true;
       setLoading(true, 'Saving transaction...');
