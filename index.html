@@ -35,76 +35,73 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec';
 
-async function loadBudgetData() {
-  const amountEl = document.getElementById('amount-left');
-  const updatedEl = document.getElementById('updated-at');
-  const tbody = document.querySelector('table tbody') || document.querySelector('table');
+    async function loadBudgetData() {
+      const amountEl = document.getElementById('amount-left');
+      const updatedEl = document.getElementById('updated-at');
+      const tbody = document.getElementById('txList') || document.querySelector('table tbody');
 
-  try {
-    const res = await fetch(API_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
 
-    amountEl.textContent = Number(data.amountLeft).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-    updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        amountEl.textContent = Number(data.amountLeft).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
 
-    if (Array.isArray(data.transactions) && tbody) {
-      // Keep header row if tbody isn't used
-      const existingRows = tbody.querySelectorAll('tr.tx-row');
-      existingRows.forEach((r) => r.remove());
+        if (Array.isArray(data.transactions) && tbody) {
+          tbody.innerHTML = '';
 
-      data.transactions.forEach((tx) => {
-        const tr = document.createElement('tr');
-        tr.className = 'tx-row';
-        tr.innerHTML = `
-          <td>${tx.date}</td>
-          <td>${tx.type}</td>
-          <td>${tx.category}</td>
-          <td>${tx.description}</td>
-          <td>${Number(tx.amount).toFixed(2)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
+          data.transactions.forEach((tx) => {
+            const tr = document.createElement('tr');
+            tr.className = 'tx-row';
+            tr.innerHTML = `
+              <td>${tx.date}</td>
+              <td>${tx.type}</td>
+              <td>${tx.category}</td>
+              <td>${tx.description}</td>
+              <td>${Number(tx.amount).toFixed(2)}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+      } catch (err) {
+        amountEl.textContent = 'Unavailable';
+        console.error('Budget load error:', err);
+      }
     }
-  } catch (err) {
-    amountEl.textContent = 'Unavailable';
-    console.error('Budget load error:', err);
-  }
-}
 
-// Optional: hook up your form submit / Add Transaction button
-async function handleAddTransaction(event) {
-  event.preventDefault();
-  const [dateInput, typeSelect, categoryInput, descInput, amountInput] =
-    document.querySelectorAll('input, select');
+    async function handleAddTransaction(event) {
+      event.preventDefault();
 
-  const payload = {
-    date: dateInput.value,
-    type: typeSelect.value,
-    category: categoryInput.value.trim(),
-    description: descInput.value.trim(),
-    amount: parseFloat(amountInput.value)
-  };
+      const payload = {
+        date: document.getElementById('date').value,
+        type: document.getElementById('type').value,
+        category: document.getElementById('category').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        amount: parseFloat(document.getElementById('amount').value)
+      };
 
-  if (!payload.amount || isNaN(payload.amount)) return;
+      if (!payload.amount || isNaN(payload.amount)) return;
 
-  // text/plain avoids CORS preflight issues with Apps Script POST
-  await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  });
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
 
-  categoryInput.value = '';
-  descInput.value = '';
-  amountInput.value = '';
-  await loadBudgetData();
-}
+      document.getElementById('category').value = '';
+      document.getElementById('description').value = '';
+      document.getElementById('amount').value = '';
+      await loadBudgetData();
+    }
 
-document.getElementById('add-transaction-btn')?.addEventListener('click', handleAddTransaction);
-loadBudgetData();
+    document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
+    loadBudgetData();
+  </script>
+</body>
+</html>
