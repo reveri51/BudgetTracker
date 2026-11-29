@@ -33,60 +33,78 @@
   </table>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec";
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec';
 
-    async function loadTransactions() {
-      const res = await fetch(API_URL);
-      const rows = await res.json();
-      const tbody = document.getElementById("txList");
-      tbody.innerHTML = rows.reverse().map(r => `
-        <tr>
-          <td>${String(r.Date).slice(0, 10)}</td>
-          <td>${r.Type}</td>
-          <td>${r.Category}</td>
-          <td>${r.Description}</td>
-          <td>${Number(r.Amount).toFixed(2)}</td>
-        </tr>
-      `).join("");
-    }
-
-    document.getElementById("txForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        date: document.getElementById("date").value,
-        type: document.getElementById("type").value,
-        category: document.getElementById("category").value,
-        description: document.getElementById("description").value,
-        amount: document.getElementById("amount").value
-      };
-      await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      e.target.reset();
-      loadTransactions();
-    });
-
-    loadTransactions();
-
-    async function loadAmountLeft() {
+async function loadBudgetData() {
   const amountEl = document.getElementById('amount-left');
   const updatedEl = document.getElementById('updated-at');
+  const tbody = document.querySelector('table tbody') || document.querySelector('table');
 
   try {
-    const response = await fetch(API_URL);
-    if (!response.ok) throw new Error('Network response was not ok');
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const data = await response.json();
-    amountEl.textContent = Number(data.amountLeft).toFixed(2);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    amountEl.textContent = Number(data.amountLeft).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
     updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+
+    if (Array.isArray(data.transactions) && tbody) {
+      // Keep header row if tbody isn't used
+      const existingRows = tbody.querySelectorAll('tr.tx-row');
+      existingRows.forEach((r) => r.remove());
+
+      data.transactions.forEach((tx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'tx-row';
+        tr.innerHTML = `
+          <td>${tx.date}</td>
+          <td>${tx.type}</td>
+          <td>${tx.category}</td>
+          <td>${tx.description}</td>
+          <td>${Number(tx.amount).toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
   } catch (err) {
     amountEl.textContent = 'Unavailable';
-    console.error('Failed to fetch balance:', err);
+    console.error('Budget load error:', err);
   }
 }
 
-loadAmountLeft();
-  </script>
-</body>
-</html>
+// Optional: hook up your form submit / Add Transaction button
+async function handleAddTransaction(event) {
+  event.preventDefault();
+  const [dateInput, typeSelect, categoryInput, descInput, amountInput] =
+    document.querySelectorAll('input, select');
+
+  const payload = {
+    date: dateInput.value,
+    type: typeSelect.value,
+    category: categoryInput.value.trim(),
+    description: descInput.value.trim(),
+    amount: parseFloat(amountInput.value)
+  };
+
+  if (!payload.amount || isNaN(payload.amount)) return;
+
+  // text/plain avoids CORS preflight issues with Apps Script POST
+  await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+
+  categoryInput.value = '';
+  descInput.value = '';
+  amountInput.value = '';
+  await loadBudgetData();
+}
+
+document.getElementById('add-transaction-btn')?.addEventListener('click', handleAddTransaction);
+loadBudgetData();
