@@ -5,9 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Budget Tracker</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
     form { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
     input, select, button { padding: 0.6rem; font-size: 1rem; }
+    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+    .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
+    .budget-card .label { font-size: 0.85rem; color: #555; }
+    .budget-card .value { font-size: 1.15rem; font-weight: 700; margin-top: 0.25rem; }
     table { width: 100%; border-collapse: collapse; }
     th, td { border-bottom: 1px solid #ddd; padding: 0.5rem; text-align: left; }
   </style>
@@ -20,25 +24,70 @@
       <option value="Expense">Expense</option>
       <option value="Income">Income</option>
     </select>
+    <select id="budgetType" required>
+      <option value="" disabled selected>Select Budget Type</option>
+      <option value="House Utility bills">House Utility bills</option>
+      <option value="Grocery">Grocery</option>
+      <option value="Cats">Cats</option>
+      <option value="Allowance">Allowance</option>
+    </select>
     <input type="text" id="category" placeholder="Category (e.g., Food, Salary)" required />
     <input type="text" id="description" placeholder="Description" required />
     <input type="number" id="amount" step="0.01" placeholder="Amount" required />
-    <button type="submit">Add Transaction</button>
+    <button type="submit" id="submitBtn">Add Transaction</button>
   </form>
+
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
   <p>Last updated: <span id="updated-at">-</span></p>
+
+  <div id="budgetBreakdown" class="budget-grid"></div>
+
   <table>
-    <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Desc</th><th>Amount</th></tr></thead>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Budget</th>
+        <th>Category</th>
+        <th>Desc</th>
+        <th>Amount</th>
+      </tr>
+    </thead>
     <tbody id="txList"></tbody>
   </table>
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec';
+    const DEFAULT_BUDGETS = ['House Utility bills', 'Grocery', 'Cats', 'Allowance'];
+
+    function formatMoney(num) {
+      return Number(num || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function renderBudgetBreakdown(byBudget = {}) {
+      const container = document.getElementById('budgetBreakdown');
+      container.innerHTML = '';
+
+      const keys = Array.from(new Set([...DEFAULT_BUDGETS, ...Object.keys(byBudget)]));
+      keys.forEach((name) => {
+        const remaining = byBudget[name]?.remaining ?? 0;
+        const card = document.createElement('div');
+        card.className = 'budget-card';
+        card.innerHTML = `
+          <div class="label">${name}</div>
+          <div class="value">${formatMoney(remaining)}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
 
     async function loadBudgetData() {
       const amountEl = document.getElementById('amount-left');
       const updatedEl = document.getElementById('updated-at');
-      const tbody = document.getElementById('txList') || document.querySelector('table tbody');
+      const tbody = document.getElementById('txList');
 
       try {
         const res = await fetch(API_URL);
@@ -47,11 +96,9 @@
         const data = await res.json();
         if (data.error) throw new Error(data.error);
 
-        amountEl.textContent = Number(data.amountLeft).toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        });
+        amountEl.textContent = formatMoney(data.amountLeft);
         updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        renderBudgetBreakdown(data.byBudget);
 
         if (Array.isArray(data.transactions) && tbody) {
           tbody.innerHTML = '';
@@ -62,6 +109,7 @@
             tr.innerHTML = `
               <td>${tx.date}</td>
               <td>${tx.type}</td>
+              <td>${tx.budgetType || '-'}</td>
               <td>${tx.category}</td>
               <td>${tx.description}</td>
               <td>${Number(tx.amount).toFixed(2)}</td>
@@ -77,27 +125,34 @@
 
     async function handleAddTransaction(event) {
       event.preventDefault();
+      const submitBtn = document.getElementById('submitBtn');
+      submitBtn.disabled = true;
 
-      const payload = {
-        date: document.getElementById('date').value,
-        type: document.getElementById('type').value,
-        category: document.getElementById('category').value.trim(),
-        description: document.getElementById('description').value.trim(),
-        amount: parseFloat(document.getElementById('amount').value)
-      };
+      try {
+        const payload = {
+          date: document.getElementById('date').value,
+          type: document.getElementById('type').value,
+          budgetType: document.getElementById('budgetType').value,
+          category: document.getElementById('category').value.trim(),
+          description: document.getElementById('description').value.trim(),
+          amount: parseFloat(document.getElementById('amount').value)
+        };
 
-      if (!payload.amount || isNaN(payload.amount)) return;
+        if (!payload.amount || isNaN(payload.amount)) return;
 
-      await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
 
-      document.getElementById('category').value = '';
-      document.getElementById('description').value = '';
-      document.getElementById('amount').value = '';
-      await loadBudgetData();
+        document.getElementById('category').value = '';
+        document.getElementById('description').value = '';
+        document.getElementById('amount').value = '';
+        await loadBudgetData();
+      } finally {
+        submitBtn.disabled = false;
+      }
     }
 
     document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
