@@ -8,6 +8,11 @@
     body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
     form { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
     input, select, button { padding: 0.6rem; font-size: 1rem; }
+    .split-box { border: 1px solid #ccc; border-radius: 6px; padding: 0.75rem; display: none; gap: 0.5rem; }
+    .split-box.active { display: grid; }
+    .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
+    .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
+    .split-status.error { color: #b00020; font-weight: 600; }
     .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
@@ -24,6 +29,8 @@
       <option value="Expense">Expense</option>
       <option value="Income">Income</option>
     </select>
+
+    <!-- Shown for Expense -->
     <select id="budgetType" required>
       <option value="" disabled selected>Select Budget Type</option>
       <option value="House Utility bills">House Utility bills</option>
@@ -31,9 +38,33 @@
       <option value="Cats">Cats</option>
       <option value="Allowance">Allowance</option>
     </select>
+
     <input type="text" id="category" placeholder="Category (e.g., Food, Salary)" required />
     <input type="text" id="description" placeholder="Description" required />
-    <input type="number" id="amount" step="0.01" placeholder="Amount" required />
+    <input type="number" id="amount" step="0.01" min="0.01" placeholder="Total Amount" required />
+
+    <!-- Shown for Income -->
+    <div id="splitBox" class="split-box">
+      <strong>Split Income Across Budget Types</strong>
+      <div class="split-row">
+        <label for="split-utility">House Utility bills</label>
+        <input type="number" id="split-utility" class="split-input" data-budget="House Utility bills" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div class="split-row">
+        <label for="split-grocery">Grocery</label>
+        <input type="number" id="split-grocery" class="split-input" data-budget="Grocery" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div class="split-row">
+        <label for="split-cats">Cats</label>
+        <input type="number" id="split-cats" class="split-input" data-budget="Cats" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div class="split-row">
+        <label for="split-allowance">Allowance</label>
+        <input type="number" id="split-allowance" class="split-input" data-budget="Allowance" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div id="splitStatus" class="split-status">Allocated: 0.00 / 0.00</div>
+    </div>
+
     <button type="submit" id="submitBtn">Add Transaction</button>
   </form>
 
@@ -60,12 +91,46 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec';
     const DEFAULT_BUDGETS = ['House Utility bills', 'Grocery', 'Cats', 'Allowance'];
 
+    const typeSelect = document.getElementById('type');
+    const budgetSelect = document.getElementById('budgetType');
+    const amountInput = document.getElementById('amount');
+    const splitBox = document.getElementById('splitBox');
+    const splitInputs = Array.from(document.querySelectorAll('.split-input'));
+    const splitStatus = document.getElementById('splitStatus');
+
     function formatMoney(num) {
       return Number(num || 0).toLocaleString('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
     }
+
+    function getSplitTotal() {
+      return splitInputs.reduce((sum, input) => sum + (parseFloat(input.value) || 0), 0);
+    }
+
+    function updateSplitStatus() {
+      const totalAmount = parseFloat(amountInput.value) || 0;
+      const allocated = getSplitTotal();
+      const diff = Number((totalAmount - allocated).toFixed(2));
+
+      splitStatus.textContent = `Allocated: ${allocated.toFixed(2)} / ${totalAmount.toFixed(2)}` +
+        (diff !== 0 ? ` (Remaining to split: ${diff.toFixed(2)})` : ' (Balanced)');
+      splitStatus.classList.toggle('error', diff !== 0);
+    }
+
+    function toggleModeUI() {
+      const isIncome = typeSelect.value === 'Income';
+      splitBox.classList.toggle('active', isIncome);
+      budgetSelect.style.display = isIncome ? 'none' : '';
+      budgetSelect.required = !isIncome;
+      updateSplitStatus();
+    }
+
+    typeSelect.addEventListener('change', toggleModeUI);
+    amountInput.addEventListener('input', updateSplitStatus);
+    splitInputs.forEach((input) => input.addEventListener('input', updateSplitStatus));
+    toggleModeUI();
 
     function renderBudgetBreakdown(byBudget = {}) {
       const container = document.getElementById('budgetBreakdown');
@@ -126,20 +191,47 @@
     async function handleAddTransaction(event) {
       event.preventDefault();
       const submitBtn = document.getElementById('submitBtn');
-      submitBtn.disabled = true;
+      const isIncome = typeSelect.value === 'Income';
+      const totalAmount = parseFloat(amountInput.value);
 
-      try {
-        const payload = {
+      if (!totalAmount || isNaN(totalAmount) || totalAmount <= 0) return;
+
+      let payload;
+      if (isIncome) {
+        const splits = splitInputs
+          .map((input) => ({
+            budgetType: input.dataset.budget,
+            amount: parseFloat(input.value) || 0
+          }))
+          .filter((s) => s.amount > 0);
+
+        const allocated = splits.reduce((sum, s) => sum + s.amount, 0);
+        if (Number(allocated.toFixed(2)) !== Number(totalAmount.toFixed(2))) {
+          alert('Please make sure the split amounts add up to the exact Total Amount.');
+          return;
+        }
+
+        payload = {
           date: document.getElementById('date').value,
-          type: document.getElementById('type').value,
-          budgetType: document.getElementById('budgetType').value,
+          type: 'Income',
           category: document.getElementById('category').value.trim(),
           description: document.getElementById('description').value.trim(),
-          amount: parseFloat(document.getElementById('amount').value)
+          amount: totalAmount,
+          splits
         };
+      } else {
+        payload = {
+          date: document.getElementById('date').value,
+          type: 'Expense',
+          budgetType: budgetSelect.value,
+          category: document.getElementById('category').value.trim(),
+          description: document.getElementById('description').value.trim(),
+          amount: totalAmount
+        };
+      }
 
-        if (!payload.amount || isNaN(payload.amount)) return;
-
+      submitBtn.disabled = true;
+      try {
         await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -148,7 +240,9 @@
 
         document.getElementById('category').value = '';
         document.getElementById('description').value = '';
-        document.getElementById('amount').value = '';
+        amountInput.value = '';
+        splitInputs.forEach((input) => { input.value = ''; });
+        updateSplitStatus();
         await loadBudgetData();
       } finally {
         submitBtn.disabled = false;
