@@ -126,7 +126,8 @@
   </div>
 
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
-  <p>Last updated: <span id="updated-at">-</span></p>
+<p>Total Savings: <strong id="total-savings">0.00</strong></p>
+<p>Last updated: <span id="updated-at">-</span></p>
 
   <div id="budgetBreakdown" class="budget-grid"></div>
 
@@ -301,6 +302,7 @@
 
     async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
       const amountEl = document.getElementById('amount-left');
+      const savingsEl = document.getElementById('total-savings');
       const updatedEl = document.getElementById('updated-at');
 
       if (showOverlay) {
@@ -315,6 +317,7 @@
         if (data.error) throw new Error(data.error);
 
         amountEl.textContent = formatMoney(data.amountLeft);
+        if (savingsEl) savingsEl.textContent = formatMoney(data.totalSavings);
         updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
         renderBudgetBreakdown(data.byBudget);
 
