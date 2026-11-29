@@ -391,4 +391,43 @@
         await loadBudgetData({ showOverlay: false });
       } catch (err) {
         console.error('Save error:', err);
-        alert('
+        alert('Failed to save transaction. Please try again.');
+      } finally {
+        setLoading(false);
+        submitBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('txList')?.addEventListener('click', async (event) => {
+      const btn = event.target.closest('.delete-btn');
+      if (!btn) return;
+
+      const rowNumber = Number(btn.dataset.row);
+      if (!rowNumber) return;
+
+      if (!confirm('Delete this transaction from the sheet?')) return;
+
+      setLoading(true, 'Deleting transaction...');
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', rowNumber })
+        });
+
+        setLoading(true, 'Updating balances...');
+        await loadBudgetData({ showOverlay: false });
+      } catch (err) {
+        console.error('Delete error:', err);
+        alert('Failed to delete transaction.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
+    setDefaultDate();
+    loadBudgetData({ showOverlay: true, message: 'Loading budget data...' });
+  </script>
+</body>
+</html>
