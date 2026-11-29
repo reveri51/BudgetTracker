@@ -14,6 +14,10 @@
     .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
     .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
     .split-status.error { color: #b00020; font-weight: 600; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+    .summary-card { border: 1px solid #ccc; border-radius: 6px; padding: 0.75rem; background: #fafafa; }
+    .summary-card .label { font-size: 0.85rem; color: #555; }
+    .summary-card .value { font-size: 1.25rem; font-weight: 700; margin-top: 0.25rem; }
     .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
@@ -67,7 +71,7 @@
       <option value="Savings">Savings</option>
     </select>
 
-    <!-- Shown for Expense -->
+    <!-- Shown for Expense / Savings -->
     <select id="budgetType" required>
       <option value="" disabled selected>Select Budget Type</option>
       <option value="House Utility bills">House Utility bills</option>
@@ -126,8 +130,22 @@
   </div>
 
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
-<p>Total Savings: <strong id="total-savings">0.00</strong></p>
-<p>Last updated: <span id="updated-at">-</span></p>
+  <p>Last updated: <span id="updated-at">-</span></p>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="label">Total Income</div>
+      <div class="value" id="total-income">0.00</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Total Expenses</div>
+      <div class="value" id="total-expense">0.00</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Total Savings</div>
+      <div class="value" id="total-savings">0.00</div>
+    </div>
+  </div>
 
   <div id="budgetBreakdown" class="budget-grid"></div>
 
@@ -231,12 +249,12 @@
     }
 
     function toggleModeUI() {
-  const isIncome = typeSelect.value === 'Income';
-  splitBox.classList.toggle('active', isIncome);
-  budgetSelect.style.display = isIncome ? 'none' : '';
-  budgetSelect.required = !isIncome;
-  updateSplitStatus();
-}
+      const isIncome = typeSelect.value === 'Income';
+      splitBox.classList.toggle('active', isIncome);
+      budgetSelect.style.display = isIncome ? 'none' : '';
+      budgetSelect.required = !isIncome;
+      updateSplitStatus();
+    }
 
     typeSelect.addEventListener('change', toggleModeUI);
     amountInput.addEventListener('input', updateSplitStatus);
@@ -302,6 +320,8 @@
 
     async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
       const amountEl = document.getElementById('amount-left');
+      const incomeEl = document.getElementById('total-income');
+      const expenseEl = document.getElementById('total-expense');
       const savingsEl = document.getElementById('total-savings');
       const updatedEl = document.getElementById('updated-at');
 
@@ -317,6 +337,8 @@
         if (data.error) throw new Error(data.error);
 
         amountEl.textContent = formatMoney(data.amountLeft);
+        if (incomeEl) incomeEl.textContent = formatMoney(data.totalIncome);
+        if (expenseEl) expenseEl.textContent = formatMoney(data.totalExpense);
         if (savingsEl) savingsEl.textContent = formatMoney(data.totalSavings);
         updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
         renderBudgetBreakdown(data.byBudget);
@@ -365,15 +387,15 @@
           splits
         };
       } else {
-  payload = {
-    date: dateInput.value,
-    type: typeSelect.value, // 'Expense' or 'Savings'
-    budgetType: budgetSelect.value,
-    category: document.getElementById('category').value.trim(),
-    description: document.getElementById('description').value.trim(),
-    amount: totalAmount
-  };
-}
+        payload = {
+          date: dateInput.value,
+          type: typeSelect.value,
+          budgetType: budgetSelect.value,
+          category: document.getElementById('category').value.trim(),
+          description: document.getElementById('description').value.trim(),
+          amount: totalAmount
+        };
+      }
 
       submitBtn.disabled = true;
       setLoading(true, 'Saving transaction...');
