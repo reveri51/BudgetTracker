@@ -14,46 +14,49 @@
     .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
     .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
     .split-status.error { color: #b00020; font-weight: 600; }
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.75rem;
-  margin: 1rem 0;
-}
 
-.summary-card {
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  padding: 0.75rem;
-}
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
 
-.summary-card .label {
-  font-size: 0.85rem;
-  opacity: 0.85;
-}
+    .summary-card {
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 0.75rem;
+    }
 
-.summary-card .value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin-top: 0.25rem;
-}
-.summary-card.income {
-  background: #eaf7ee;
-  border-color: #6cc088;
-  color: #165b2c;
-}
+    .summary-card .label {
+      font-size: 0.85rem;
+      opacity: 0.85;
+    }
 
-.summary-card.expense {
-  background: #fdecec;
-  border-color: #e58a8a;
-  color: #8a1c1c;
-}
+    .summary-card .value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 0.25rem;
+    }
 
-.summary-card.savings {
-  background: #e8f1fd;
-  border-color: #7da8eb;
-  color: #19478a;
-}
+    .summary-card.income {
+      background: #eaf7ee;
+      border-color: #6cc088;
+      color: #165b2c;
+    }
+
+    .summary-card.expense {
+      background: #fdecec;
+      border-color: #e58a8a;
+      color: #8a1c1c;
+    }
+
+    .summary-card.savings {
+      background: #e8f1fd;
+      border-color: #7da8eb;
+      color: #19478a;
+    }
+
     .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
@@ -104,10 +107,9 @@
     <select id="type">
       <option value="Expense">Expense</option>
       <option value="Income">Income</option>
-      <option value="Savings">Savings</option>
     </select>
 
-    <!-- Shown for Expense / Savings -->
+    <!-- Shown for Expense -->
     <select id="budgetType" required>
       <option value="" disabled selected>Select Budget Type</option>
       <option value="House Utility bills">House Utility bills</option>
@@ -115,6 +117,7 @@
       <option value="Cats">Cats</option>
       <option value="Allowance">Allowance</option>
       <option value="Loan repayment">Loan repayment</option>
+      <option value="Savings">Savings</option>
       <option value="13th month - Family/Gifts">13th month - Family/Gifts</option>
       <option value="13th month - Savings">13th month - Savings</option>
     </select>
@@ -147,6 +150,10 @@
         <input type="number" id="split-loan" class="split-input" data-budget="Loan repayment" step="0.01" min="0" placeholder="0.00" />
       </div>
       <div class="split-row">
+        <label for="split-main-savings">Savings</label>
+        <input type="number" id="split-main-savings" class="split-input" data-budget="Savings" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div class="split-row">
         <label for="split-gifts">13th month - Family/Gifts</label>
         <input type="number" id="split-gifts" class="split-input" data-budget="13th month - Family/Gifts" step="0.01" min="0" placeholder="0.00" />
       </div>
@@ -168,20 +175,20 @@
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
   <p>Last updated: <span id="updated-at">-</span></p>
 
-<div class="summary-grid">
-  <div class="summary-card income">
-    <div class="label">Total Income</div>
-    <div class="value" id="total-income">0.00</div>
+  <div class="summary-grid">
+    <div class="summary-card income">
+      <div class="label">Total Income</div>
+      <div class="value" id="total-income">0.00</div>
+    </div>
+    <div class="summary-card expense">
+      <div class="label">Total Expenses</div>
+      <div class="value" id="total-expense">0.00</div>
+    </div>
+    <div class="summary-card savings">
+      <div class="label">Total Savings</div>
+      <div class="value" id="total-savings">0.00</div>
+    </div>
   </div>
-  <div class="summary-card expense">
-    <div class="label">Total Expenses</div>
-    <div class="value" id="total-expense">0.00</div>
-  </div>
-  <div class="summary-card savings">
-    <div class="label">Total Savings</div>
-    <div class="value" id="total-savings">0.00</div>
-  </div>
-</div>
 
   <div id="budgetBreakdown" class="budget-grid"></div>
 
@@ -190,7 +197,6 @@
       <option value="ALL">All Types</option>
       <option value="Income">Income</option>
       <option value="Expense">Expense</option>
-      <option value="Savings">Savings</option>
     </select>
 
     <select id="filterBudget">
@@ -200,6 +206,7 @@
       <option value="Cats">Cats</option>
       <option value="Allowance">Allowance</option>
       <option value="Loan repayment">Loan repayment</option>
+      <option value="Savings">Savings</option>
       <option value="13th month - Family/Gifts">13th month - Family/Gifts</option>
       <option value="13th month - Savings">13th month - Savings</option>
     </select>
@@ -230,6 +237,7 @@
       'Cats',
       'Allowance',
       'Loan repayment',
+      'Savings',
       '13th month - Family/Gifts',
       '13th month - Savings'
     ];
