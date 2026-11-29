@@ -14,6 +14,29 @@
     .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
     .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
     .split-status.error { color: #b00020; font-weight: 600; }
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.summary-card {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 0.75rem;
+}
+
+.summary-card .label {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.summary-card .value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
 .summary-card.income {
   background: #eaf7ee;
   border-color: #6cc088;
