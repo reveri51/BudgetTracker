@@ -22,36 +22,36 @@
     th, td { border-bottom: 1px solid #ddd; padding: 0.5rem; text-align: left; }
 
     .loading-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.82);
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  z-index: 1000;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #222;
-}
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.82);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      z-index: 1000;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #222;
+    }
 
-.loading-overlay.active {
-  display: flex;
-}
+    .loading-overlay.active {
+      display: flex;
+    }
 
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 4px solid #ddd;
-  border-top-color: #222;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 4px solid #ddd;
+      border-top-color: #222;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
   </style>
 </head>
 <body>
@@ -113,13 +113,13 @@
       <div id="splitStatus" class="split-status">Allocated: 0.00 / 0.00</div>
     </div>
 
-    <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
-  <div class="spinner" aria-hidden="true"></div>
-  <div id="loadingText">Saving transaction...</div>
-</div>
-
     <button type="submit" id="submitBtn">Add Transaction</button>
   </form>
+
+  <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div id="loadingText">Saving transaction...</div>
+  </div>
 
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
   <p>Last updated: <span id="updated-at">-</span></p>
@@ -159,6 +159,14 @@
     const splitBox = document.getElementById('splitBox');
     const splitInputs = Array.from(document.querySelectorAll('.split-input'));
     const splitStatus = document.getElementById('splitStatus');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const loadingText = document.getElementById('loadingText');
+
+    function setLoading(isLoading, message = 'Saving transaction...') {
+      if (!loadingOverlay) return;
+      if (loadingText && message) loadingText.textContent = message;
+      loadingOverlay.classList.toggle('active', isLoading);
+    }
 
     function setDefaultDate() {
       const now = new Date();
@@ -279,29 +287,6 @@
         if (Number(allocated.toFixed(2)) !== Number(totalAmount.toFixed(2))) {
           alert('Please make sure the split amounts add up to the exact Total Amount.');
           return;
-          submitBtn.disabled = true;
-setLoading(true, 'Saving transaction...');
-
-try {
-  await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  });
-
-  document.getElementById('category').value = '';
-  document.getElementById('description').value = '';
-  amountInput.value = '';
-  splitInputs.forEach((input) => { input.value = ''; });
-  setDefaultDate();
-  updateSplitStatus();
-
-  setLoading(true, 'Updating balances...');
-  await loadBudgetData();
-} finally {
-  setLoading(false);
-  submitBtn.disabled = false;
-}
         }
 
         payload = {
@@ -323,16 +308,9 @@ try {
         };
       }
 
-      const loadingOverlay = document.getElementById('loadingOverlay');
-const loadingText = document.getElementById('loadingText');
-
-function setLoading(isLoading, message = 'Saving transaction...') {
-  if (!loadingOverlay) return;
-  if (loadingText && message) loadingText.textContent = message;
-  loadingOverlay.classList.toggle('active', isLoading);
-}
-      
       submitBtn.disabled = true;
+      setLoading(true, 'Saving transaction...');
+
       try {
         await fetch(API_URL, {
           method: 'POST',
@@ -346,8 +324,14 @@ function setLoading(isLoading, message = 'Saving transaction...') {
         splitInputs.forEach((input) => { input.value = ''; });
         setDefaultDate();
         updateSplitStatus();
+
+        setLoading(true, 'Updating balances...');
         await loadBudgetData();
+      } catch (err) {
+        console.error('Save error:', err);
+        alert('Failed to save transaction. Please try again.');
       } finally {
+        setLoading(false);
         submitBtn.disabled = false;
       }
     }
