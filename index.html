@@ -6,7 +6,7 @@
   <title>Budget Tracker</title>
   <link rel="icon" type="image/png" href="./money.png">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 740px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; }
     form { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
     input, select, button { padding: 0.6rem; font-size: 1rem; }
     .split-box { border: 1px solid #ccc; border-radius: 6px; padding: 0.75rem; display: none; gap: 0.5rem; }
@@ -14,12 +14,15 @@
     .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
     .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
     .split-status.error { color: #b00020; font-weight: 600; }
-    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
     .budget-card .value { font-size: 1.15rem; font-weight: 700; margin-top: 0.25rem; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .filter-bar input { flex: 1; min-width: 180px; }
     table { width: 100%; border-collapse: collapse; }
     th, td { border-bottom: 1px solid #ddd; padding: 0.5rem; text-align: left; }
+    .delete-btn { padding: 0.3rem 0.6rem; font-size: 0.85rem; cursor: pointer; }
 
     .loading-overlay {
       position: fixed;
@@ -118,13 +121,34 @@
 
   <div id="loadingOverlay" class="loading-overlay" aria-live="polite">
     <div class="spinner" aria-hidden="true"></div>
-    <div id="loadingText">Saving transaction...</div>
+    <div id="loadingText">Loading budget data...</div>
   </div>
 
   <h2>Current Amount Left: <span id="amount-left">Loading...</span></h2>
   <p>Last updated: <span id="updated-at">-</span></p>
 
   <div id="budgetBreakdown" class="budget-grid"></div>
+
+  <div class="filter-bar">
+    <select id="filterType">
+      <option value="ALL">All Types</option>
+      <option value="Income">Income</option>
+      <option value="Expense">Expense</option>
+    </select>
+
+    <select id="filterBudget">
+      <option value="ALL">All Budgets</option>
+      <option value="House Utility bills">House Utility bills</option>
+      <option value="Grocery">Grocery</option>
+      <option value="Cats">Cats</option>
+      <option value="Allowance">Allowance</option>
+      <option value="Loan repayment">Loan repayment</option>
+      <option value="13th month - Family/Gifts">13th month - Family/Gifts</option>
+      <option value="13th month - Savings">13th month - Savings</option>
+    </select>
+
+    <input type="text" id="filterSearch" placeholder="Search category or desc..." />
+  </div>
 
   <table>
     <thead>
@@ -135,6 +159,7 @@
         <th>Category</th>
         <th>Desc</th>
         <th>Amount</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody id="txList"></tbody>
@@ -161,8 +186,13 @@
     const splitStatus = document.getElementById('splitStatus');
     const loadingOverlay = document.getElementById('loadingOverlay');
     const loadingText = document.getElementById('loadingText');
+    const filterType = document.getElementById('filterType');
+    const filterBudget = document.getElementById('filterBudget');
+    const filterSearch = document.getElementById('filterSearch');
 
-    function setLoading(isLoading, message = 'Saving transaction...') {
+    let allTransactions = [];
+
+    function setLoading(isLoading, message = 'Loading...') {
       if (!loadingOverlay) return;
       if (loadingText && message) loadingText.textContent = message;
       loadingOverlay.classList.toggle('active', isLoading);
@@ -227,30 +257,27 @@
       });
     }
 
-async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
-  const amountEl = document.getElementById('amount-left');
-  const updatedEl = document.getElementById('updated-at');
-  const tbody = document.getElementById('txList');
+    function renderTransactions() {
+      const tbody = document.getElementById('txList');
+      if (!tbody) return;
 
-  if (showOverlay) {
-    setLoading(true, message);
-  }
+      const selectedType = filterType?.value || 'ALL';
+      const selectedBudget = filterBudget?.value || 'ALL';
+      const query = (filterSearch?.value || '').trim().toLowerCase();
 
-  try {
-    const res = await fetch(API_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const filtered = allTransactions.filter((tx) => {
+        const matchesType = selectedType === 'ALL' || tx.type === selectedType;
+        const matchesBudget = selectedBudget === 'ALL' || tx.budgetType === selectedBudget;
+        const matchesQuery =
+          !query ||
+          String(tx.category || '').toLowerCase().includes(query) ||
+          String(tx.description || '').toLowerCase().includes(query);
 
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
+        return matchesType && matchesBudget && matchesQuery;
+      });
 
-    amountEl.textContent = formatMoney(data.amountLeft);
-    updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
-    renderBudgetBreakdown(data.byBudget);
-
-    if (Array.isArray(data.transactions) && tbody) {
       tbody.innerHTML = '';
-
-      data.transactions.forEach((tx) => {
+      filtered.forEach((tx) => {
         const tr = document.createElement('tr');
         tr.className = 'tx-row';
         tr.innerHTML = `
@@ -260,19 +287,46 @@ async function loadBudgetData({ showOverlay = false, message = 'Loading budget d
           <td>${tx.category}</td>
           <td>${tx.description}</td>
           <td>${Number(tx.amount).toFixed(2)}</td>
+          <td><button type="button" class="delete-btn" data-row="${tx.rowNumber}">Delete</button></td>
         `;
         tbody.appendChild(tr);
       });
     }
-  } catch (err) {
-    amountEl.textContent = 'Unavailable';
-    console.error('Budget load error:', err);
-  } finally {
-    if (showOverlay) {
-      setLoading(false);
+
+    filterType?.addEventListener('change', renderTransactions);
+    filterBudget?.addEventListener('change', renderTransactions);
+    filterSearch?.addEventListener('input', renderTransactions);
+
+    async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
+      const amountEl = document.getElementById('amount-left');
+      const updatedEl = document.getElementById('updated-at');
+
+      if (showOverlay) {
+        setLoading(true, message);
+      }
+
+      try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        amountEl.textContent = formatMoney(data.amountLeft);
+        updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        renderBudgetBreakdown(data.byBudget);
+
+        allTransactions = Array.isArray(data.transactions) ? data.transactions : [];
+        renderTransactions();
+      } catch (err) {
+        amountEl.textContent = 'Unavailable';
+        console.error('Budget load error:', err);
+      } finally {
+        if (showOverlay) {
+          setLoading(false);
+        }
+      }
     }
-  }
-}
 
     async function handleAddTransaction(event) {
       event.preventDefault();
@@ -337,15 +391,4 @@ async function loadBudgetData({ showOverlay = false, message = 'Loading budget d
         await loadBudgetData({ showOverlay: false });
       } catch (err) {
         console.error('Save error:', err);
-        alert('Failed to save transaction. Please try again.');
-      } finally {
-        setLoading(false);
-        submitBtn.disabled = false;
-      }
-
-    document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
-    setDefaultDate();
-    loadBudgetData({ showOverlay: true, message: 'Loading budget data...' });
-  </script>
-</body>
-</html>
+        alert('
