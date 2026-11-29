@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Budget Tracker</title>
-  <link rel="icon" type="image/png" href="./money.png">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💰</text></svg>">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; max-width: 740px; margin: 2rem auto; padding: 0 1rem; }
     form { display: grid; gap: 0.75rem; margin-bottom: 2rem; }
     input, select, button { padding: 0.6rem; font-size: 1rem; }
     .split-box { border: 1px solid #ccc; border-radius: 6px; padding: 0.75rem; display: none; gap: 0.5rem; }
@@ -14,7 +14,7 @@
     .split-row { display: grid; grid-template-columns: 1fr 140px; align-items: center; gap: 0.5rem; }
     .split-status { font-size: 0.9rem; color: #444; margin-top: 0.25rem; }
     .split-status.error { color: #b00020; font-weight: 600; }
-    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
+    .budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1rem 0 1.5rem; }
     .budget-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; }
     .budget-card .label { font-size: 0.85rem; color: #555; }
     .budget-card .value { font-size: 1.15rem; font-weight: 700; margin-top: 0.25rem; }
@@ -35,12 +35,12 @@
     <select id="budgetType" required>
       <option value="" disabled selected>Select Budget Type</option>
       <option value="House Utility bills">House Utility bills</option>
-      <option value="Loan repayment">Loan repayment</option>
       <option value="Grocery">Grocery</option>
       <option value="Cats">Cats</option>
       <option value="Allowance">Allowance</option>
-      <option value="13th month-Family/Gifts">13th month-Family/Gifts</option>
-      <option value="13th month-Savings">13th month-Savings</option>
+      <option value="Loan repayment">Loan repayment</option>
+      <option value="13th month - Family/Gifts">13th month - Family/Gifts</option>
+      <option value="13th month - Savings">13th month - Savings</option>
     </select>
 
     <input type="text" id="category" placeholder="Category (e.g., Food, Salary)" required />
@@ -55,10 +55,6 @@
         <input type="number" id="split-utility" class="split-input" data-budget="House Utility bills" step="0.01" min="0" placeholder="0.00" />
       </div>
       <div class="split-row">
-        <label for="split-loan repayment">Loan repayment</label>
-        <input type="number" id="split-loan repayment" class="split-input" data-budget="House Utility bills" step="0.01" min="0" placeholder="0.00" />
-      </div>
-      <div class="split-row">
         <label for="split-grocery">Grocery</label>
         <input type="number" id="split-grocery" class="split-input" data-budget="Grocery" step="0.01" min="0" placeholder="0.00" />
       </div>
@@ -70,13 +66,17 @@
         <label for="split-allowance">Allowance</label>
         <input type="number" id="split-allowance" class="split-input" data-budget="Allowance" step="0.01" min="0" placeholder="0.00" />
       </div>
-        <div class="split-row">
-        <label for="split-13th month-family/gifts">13th month-Family/Gifts</label>
-        <input type="number" id="split-13th month-family/gifts" class="split-input" data-budget="Grocery" step="0.01" min="0" placeholder="0.00" />
+      <div class="split-row">
+        <label for="split-loan">Loan repayment</label>
+        <input type="number" id="split-loan" class="split-input" data-budget="Loan repayment" step="0.01" min="0" placeholder="0.00" />
       </div>
-        <div class="split-row">
-        <label for="split-13th month-savings">13th month-savings</label>
-        <input type="number" id="split-13th month-savings" class="split-input" data-budget="Grocery" step="0.01" min="0" placeholder="0.00" />
+      <div class="split-row">
+        <label for="split-gifts">13th month - Family/Gifts</label>
+        <input type="number" id="split-gifts" class="split-input" data-budget="13th month - Family/Gifts" step="0.01" min="0" placeholder="0.00" />
+      </div>
+      <div class="split-row">
+        <label for="split-savings">13th month - Savings</label>
+        <input type="number" id="split-savings" class="split-input" data-budget="13th month - Savings" step="0.01" min="0" placeholder="0.00" />
       </div>
       <div id="splitStatus" class="split-status">Allocated: 0.00 / 0.00</div>
     </div>
@@ -105,14 +105,31 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbzyQNI7vZskw8F5fHP1WipSVLB87ZKuYloldLRMIIDZUzWt7XGqJuoqXVbqCvGwKP7j/exec';
-    const DEFAULT_BUDGETS = ['House Utility bills', 'Grocery', 'Cats', 'Allowance'];
+    const DEFAULT_BUDGETS = [
+      'House Utility bills',
+      'Grocery',
+      'Cats',
+      'Allowance',
+      'Loan repayment',
+      '13th month - Family/Gifts',
+      '13th month - Savings'
+    ];
 
+    const dateInput = document.getElementById('date');
     const typeSelect = document.getElementById('type');
     const budgetSelect = document.getElementById('budgetType');
     const amountInput = document.getElementById('amount');
     const splitBox = document.getElementById('splitBox');
     const splitInputs = Array.from(document.querySelectorAll('.split-input'));
     const splitStatus = document.getElementById('splitStatus');
+
+    function setDefaultDate() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      if (dateInput) dateInput.value = `${year}-${month}-${day}`;
+    }
 
     function formatMoney(num) {
       return Number(num || 0).toLocaleString('en-US', {
@@ -228,7 +245,7 @@
         }
 
         payload = {
-          date: document.getElementById('date').value,
+          date: dateInput.value,
           type: 'Income',
           category: document.getElementById('category').value.trim(),
           description: document.getElementById('description').value.trim(),
@@ -237,7 +254,7 @@
         };
       } else {
         payload = {
-          date: document.getElementById('date').value,
+          date: dateInput.value,
           type: 'Expense',
           budgetType: budgetSelect.value,
           category: document.getElementById('category').value.trim(),
@@ -258,6 +275,7 @@
         document.getElementById('description').value = '';
         amountInput.value = '';
         splitInputs.forEach((input) => { input.value = ''; });
+        setDefaultDate();
         updateSplitStatus();
         await loadBudgetData();
       } finally {
@@ -268,20 +286,6 @@
     document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
     setDefaultDate();
     loadBudgetData();
-    function getLocalTodayDate() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function setDefaultDate() {
-  const dateInput = document.getElementById('date');
-  if (dateInput) {
-    dateInput.value = getLocalTodayDate();
-  }
-}
   </script>
 </body>
 </html>
