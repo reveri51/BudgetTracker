@@ -332,45 +332,47 @@
     splitInputs.forEach((input) => input.addEventListener('input', updateSplitStatus));
     toggleModeUI();
 
-    function renderBudgetBreakdown(byBudget = {}) {
-      const container = document.getElementById('budgetBreakdown');
-      container.innerHTML = '';
+function renderBudgetBreakdown(byBudget = {}) {
+  const container = document.getElementById('budgetBreakdown');
+  container.innerHTML = '';
 
-      const keys = Array.from(new Set([...DEFAULT_BUDGETS, ...Object.keys(byBudget)]));
-      keys.forEach((name) => {
-        const stats = byBudget[name] || { income: 0, expense: 0, remaining: 0 };
-        const income = Number(stats.income) || 0;
-        const expense = Number(stats.expense) || 0;
-        const remaining = Number(stats.remaining ?? (income - expense));
+  const keys = Array.from(new Set([...DEFAULT_BUDGETS, ...Object.keys(byBudget)]));
+  keys.forEach((name) => {
+    const stats = byBudget[name] || { income: 0, expense: 0, remaining: 0 };
+    const income = Number(stats.income) || 0;
+    const expense = Number(stats.expense) || 0;
+    const remaining = Number(stats.remaining ?? (income - expense));
 
-        let pct = 0;
-        if (income > 0) {
-          pct = (expense / income) * 100;
-        } else if (expense > 0) {
-          pct = 100;
-        }
-
-        const clampedWidth = Math.max(0, Math.min(pct, 100));
-        let stateClass = '';
-        if (remaining < 0 || pct >= 100) {
-          stateClass = 'over';
-        } else if (pct >= 80) {
-          stateClass = 'warn';
-        }
-
-        const card = document.createElement('div');
-        card.className = 'budget-card';
-        card.innerHTML = `
-          <div class="label">${name}</div>
-          <div class="value">${formatMoney(remaining)}</div>
-          <div class="progress-track" aria-hidden="true">
-            <div class="progress-fill ${stateClass}" style="width: ${clampedWidth.toFixed(1)}%;"></div>
-          </div>
-          <div class="subtext">Used: ${formatMoney(expense)} / ${formatMoney(income)} (${Math.round(pct)}%)</div>
-        `;
-        container.appendChild(card);
-      });
+    let remainingPct = 0;
+    if (income > 0) {
+      remainingPct = (remaining / income) * 100;
+    } else if (expense === 0 && remaining > 0) {
+      remainingPct = 100;
     }
+
+    const clampedWidth = Math.max(0, Math.min(remainingPct, 100));
+    const displayPct = Math.max(0, Math.round(remainingPct));
+
+    let stateClass = '';
+    if (remaining < 0 || (income > 0 && remainingPct <= 10)) {
+      stateClass = 'over';
+    } else if (income > 0 && remainingPct <= 25) {
+      stateClass = 'warn';
+    }
+
+    const card = document.createElement('div');
+    card.className = 'budget-card';
+    card.innerHTML = `
+      <div class="label">${name}</div>
+      <div class="value">${formatMoney(remaining)}</div>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill ${stateClass}" style="width: ${clampedWidth.toFixed(1)}%;"></div>
+      </div>
+      <div class="subtext">Left: ${formatMoney(remaining)} / ${formatMoney(income)} (${displayPct}%)</div>
+    `;
+    container.appendChild(card);
+  });
+}
 
 function renderTransactions() {
   const tbody = document.getElementById('txList');
