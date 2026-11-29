@@ -261,6 +261,7 @@
     }
 
     document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
+    setDefaultDate();
     loadBudgetData();
     function getLocalTodayDate() {
   const now = new Date();
