@@ -372,41 +372,46 @@
       });
     }
 
-    function renderTransactions() {
-      const tbody = document.getElementById('txList');
-      if (!tbody) return;
+function renderTransactions() {
+  const tbody = document.getElementById('txList');
+  if (!tbody) return;
 
-      const selectedType = filterType?.value || 'ALL';
-      const selectedBudget = filterBudget?.value || 'ALL';
-      const query = (filterSearch?.value || '').trim().toLowerCase();
+  const selectedType = filterType?.value || 'ALL';
+  const selectedBudget = filterBudget?.value || 'ALL';
+  const query = (filterSearch?.value || '').trim().toLowerCase();
 
-      const filtered = allTransactions.filter((tx) => {
-        const matchesType = selectedType === 'ALL' || tx.type === selectedType;
-        const matchesBudget = selectedBudget === 'ALL' || tx.budgetType === selectedBudget;
-        const matchesQuery =
-          !query ||
-          String(tx.category || '').toLowerCase().includes(query) ||
-          String(tx.description || '').toLowerCase().includes(query);
+  const filtered = allTransactions
+    .filter((tx) => {
+      const matchesType = selectedType === 'ALL' || tx.type === selectedType;
+      const matchesBudget = selectedBudget === 'ALL' || tx.budgetType === selectedBudget;
+      const matchesQuery =
+        !query ||
+        String(tx.category || '').toLowerCase().includes(query) ||
+        String(tx.description || '').toLowerCase().includes(query);
 
-        return matchesType && matchesBudget && matchesQuery;
-      });
+      return matchesType && matchesBudget && matchesQuery;
+    })
+    .sort((a, b) => {
+      if (a.date !== b.date) return String(b.date).localeCompare(String(a.date));
+      return (b.rowNumber || 0) - (a.rowNumber || 0);
+    });
 
-      tbody.innerHTML = '';
-      filtered.forEach((tx) => {
-        const tr = document.createElement('tr');
-        tr.className = 'tx-row';
-        tr.innerHTML = `
-          <td>${tx.date}</td>
-          <td>${tx.type}</td>
-          <td>${tx.budgetType || '-'}</td>
-          <td>${tx.category}</td>
-          <td>${tx.description}</td>
-          <td>${Number(tx.amount).toFixed(2)}</td>
-          <td><button type="button" class="delete-btn" data-row="${tx.rowNumber}">Delete</button></td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
+  tbody.innerHTML = '';
+  filtered.forEach((tx) => {
+    const tr = document.createElement('tr');
+    tr.className = 'tx-row';
+    tr.innerHTML = `
+      <td>${tx.date}</td>
+      <td>${tx.type}</td>
+      <td>${tx.budgetType || '-'}</td>
+      <td>${tx.category}</td>
+      <td>${tx.description}</td>
+      <td>${Number(tx.amount).toFixed(2)}</td>
+      <td><button type="button" class="delete-btn" data-row="${tx.rowNumber}">Delete</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
 
     filterType?.addEventListener('change', renderTransactions);
     filterBudget?.addEventListener('change', renderTransactions);
