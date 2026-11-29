@@ -227,44 +227,52 @@
       });
     }
 
-    async function loadBudgetData() {
-      const amountEl = document.getElementById('amount-left');
-      const updatedEl = document.getElementById('updated-at');
-      const tbody = document.getElementById('txList');
+async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
+  const amountEl = document.getElementById('amount-left');
+  const updatedEl = document.getElementById('updated-at');
+  const tbody = document.getElementById('txList');
 
-      try {
-        const res = await fetch(API_URL);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (showOverlay) {
+    setLoading(true, message);
+  }
 
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
+  try {
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-        amountEl.textContent = formatMoney(data.amountLeft);
-        updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
-        renderBudgetBreakdown(data.byBudget);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
 
-        if (Array.isArray(data.transactions) && tbody) {
-          tbody.innerHTML = '';
+    amountEl.textContent = formatMoney(data.amountLeft);
+    updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+    renderBudgetBreakdown(data.byBudget);
 
-          data.transactions.forEach((tx) => {
-            const tr = document.createElement('tr');
-            tr.className = 'tx-row';
-            tr.innerHTML = `
-              <td>${tx.date}</td>
-              <td>${tx.type}</td>
-              <td>${tx.budgetType || '-'}</td>
-              <td>${tx.category}</td>
-              <td>${tx.description}</td>
-              <td>${Number(tx.amount).toFixed(2)}</td>
-            `;
-            tbody.appendChild(tr);
-          });
-        }
-      } catch (err) {
-        amountEl.textContent = 'Unavailable';
-        console.error('Budget load error:', err);
-      }
+    if (Array.isArray(data.transactions) && tbody) {
+      tbody.innerHTML = '';
+
+      data.transactions.forEach((tx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'tx-row';
+        tr.innerHTML = `
+          <td>${tx.date}</td>
+          <td>${tx.type}</td>
+          <td>${tx.budgetType || '-'}</td>
+          <td>${tx.category}</td>
+          <td>${tx.description}</td>
+          <td>${Number(tx.amount).toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
+  } catch (err) {
+    amountEl.textContent = 'Unavailable';
+    console.error('Budget load error:', err);
+  } finally {
+    if (showOverlay) {
+      setLoading(false);
+    }
+  }
+}
 
     async function handleAddTransaction(event) {
       event.preventDefault();
@@ -326,7 +334,7 @@
         updateSplitStatus();
 
         setLoading(true, 'Updating balances...');
-        await loadBudgetData();
+        await loadBudgetData({ showOverlay: false });
       } catch (err) {
         console.error('Save error:', err);
         alert('Failed to save transaction. Please try again.');
@@ -334,11 +342,10 @@
         setLoading(false);
         submitBtn.disabled = false;
       }
-    }
 
     document.getElementById('txForm').addEventListener('submit', handleAddTransaction);
     setDefaultDate();
-    loadBudgetData();
+    loadBudgetData({ showOverlay: true, message: 'Loading budget data...' });
   </script>
 </body>
 </html>
