@@ -250,6 +250,10 @@
   <div id="budgetBreakdown" class="budget-grid"></div>
 
   <div class="filter-bar">
+    <select id="filterMonth" aria-label="Filter by month">
+      <option value="ALL">All Months</option>
+    </select>
+
     <select id="filterType">
       <option value="ALL">All Types</option>
       <option value="Income">Income</option>
@@ -316,6 +320,7 @@
     const submitBtn = document.getElementById('submitBtn');
     const loadingOverlay = document.getElementById('loadingOverlay');
     const loadingText = document.getElementById('loadingText');
+    const filterMonth = document.getElementById('filterMonth');
     const filterType = document.getElementById('filterType');
     const filterBudget = document.getElementById('filterBudget');
     const filterSearch = document.getElementById('filterSearch');
@@ -402,6 +407,30 @@
     fromBudgetSelect.addEventListener('change', updateRealignHint);
     toggleModeUI();
 
+    function syncMonthOptions(transactions) {
+      if (!filterMonth) return;
+      const previousSelection = filterMonth.value || 'ALL';
+      const months = Array.from(new Set(
+        transactions
+          .map((tx) => String(tx.date || '').slice(0, 7))
+          .filter((ym) => /^\d{4}-\d{2}$/.test(ym))
+      )).sort((a, b) => b.localeCompare(a));
+
+      filterMonth.innerHTML = '<option value="ALL">All Months</option>';
+      months.forEach((ym) => {
+        const opt = document.createElement('option');
+        opt.value = ym;
+        opt.textContent = ym;
+        filterMonth.appendChild(opt);
+      });
+
+      if (Array.from(filterMonth.options).some((o) => o.value === previousSelection)) {
+        filterMonth.value = previousSelection;
+      } else {
+        filterMonth.value = 'ALL';
+      }
+    }
+
     function computeStatsForTransactions(txList) {
       let totalIncome = 0;
       let totalExpense = 0;
@@ -444,10 +473,7 @@
     }
 
     function updateDashboardCardsForMonth() {
-      const selectedMonth = filterMonth?.addEventListener('change', () => {
-      updateDashboardCardsForMonth();
-      renderTransactions();
-    });
+      const selectedMonth = filterMonth?.value || 'ALL';
       const scopedTx = selectedMonth === 'ALL'
         ? allTransactions
         : allTransactions.filter((tx) => String(tx.date || '').slice(0, 7) === selectedMonth);
@@ -473,7 +499,7 @@
 
       renderBudgetBreakdown(stats.byBudget);
     }
-    
+
     function renderBudgetBreakdown(byBudget = {}) {
       const container = document.getElementById('budgetBreakdown');
       container.innerHTML = '';
@@ -520,12 +546,15 @@
       const tbody = document.getElementById('txList');
       if (!tbody) return;
 
+      const selectedMonth = filterMonth?.value || 'ALL';
       const selectedType = filterType?.value || 'ALL';
       const selectedBudget = filterBudget?.value || 'ALL';
       const query = (filterSearch?.value || '').trim().toLowerCase();
 
       const filtered = allTransactions
         .filter((tx) => {
+          const matchesMonth =
+            selectedMonth === 'ALL' || String(tx.date || '').slice(0, 7) === selectedMonth;
           const matchesType = selectedType === 'ALL' || tx.type === selectedType;
           const matchesBudget = selectedBudget === 'ALL' || tx.budgetType === selectedBudget;
           const matchesQuery =
@@ -533,7 +562,7 @@
             String(tx.category || '').toLowerCase().includes(query) ||
             String(tx.description || '').toLowerCase().includes(query);
 
-          return matchesType && matchesBudget && matchesQuery;
+          return matchesMonth && matchesType && matchesBudget && matchesQuery;
         })
         .sort((a, b) => (b.rowNumber || 0) - (a.rowNumber || 0));
 
@@ -554,15 +583,16 @@
       });
     }
 
+    filterMonth?.addEventListener('change', () => {
+      updateDashboardCardsForMonth();
+      renderTransactions();
+    });
     filterType?.addEventListener('change', renderTransactions);
     filterBudget?.addEventListener('change', renderTransactions);
     filterSearch?.addEventListener('input', renderTransactions);
 
     async function loadBudgetData({ showOverlay = false, message = 'Loading budget data...' } = {}) {
       const amountEl = document.getElementById('amount-left');
-      const incomeEl = document.getElementById('total-income');
-      const expenseEl = document.getElementById('total-expense');
-      const savingsEl = document.getElementById('total-savings');
       const updatedEl = document.getElementById('updated-at');
 
       if (showOverlay) {
@@ -577,20 +607,18 @@
         if (data.error) throw new Error(data.error);
 
         currentByBudget = data.byBudget || {};
-        amountEl.textContent = formatMoney(data.amountLeft);
-        if (incomeEl) incomeEl.textContent = formatMoney(data.totalIncome);
-        if (expenseEl) expenseEl.textContent = formatMoney(data.totalExpense);
-        if (savingsEl) savingsEl.textContent = formatMoney(data.totalSavings);
-        updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        allTransactions = Array.isArray(data.transactions) ? data.transactions : [];
+
+        if (updatedEl && data.updatedAt) {
+          updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        }
+
         syncMonthOptions(allTransactions);
         updateDashboardCardsForMonth();
-        renderBudgetBreakdown(currentByBudget);
         updateRealignHint();
-
-        allTransactions = Array.isArray(data.transactions) ? data.transactions : [];
         renderTransactions();
       } catch (err) {
-        amountEl.textContent = 'Unavailable';
+        if (amountEl) amountEl.textContent = 'Unavailable';
         console.error('Budget load error:', err);
       } finally {
         if (showOverlay) {
