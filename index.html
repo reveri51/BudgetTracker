@@ -402,6 +402,78 @@
     fromBudgetSelect.addEventListener('change', updateRealignHint);
     toggleModeUI();
 
+    function computeStatsForTransactions(txList) {
+      let totalIncome = 0;
+      let totalExpense = 0;
+      const byBudget = {};
+
+      DEFAULT_BUDGETS.forEach((name) => {
+        byBudget[name] = { income: 0, expense: 0, remaining: 0 };
+      });
+
+      txList.forEach((tx) => {
+        const amount = Number(tx.amount) || 0;
+        const lowerType = String(tx.type || '').trim().toLowerCase();
+        const budgetType = String(tx.budgetType || '').trim();
+        const isIncome = lowerType === 'income';
+        const isExpense = lowerType === 'expense';
+        const isRealign = lowerType === 'realign';
+
+        if (isIncome) totalIncome += amount;
+        if (isExpense) totalExpense += amount;
+
+        if (budgetType) {
+          if (!byBudget[budgetType]) {
+            byBudget[budgetType] = { income: 0, expense: 0, remaining: 0 };
+          }
+          if (isIncome || isRealign) byBudget[budgetType].income += amount;
+          if (isExpense) byBudget[budgetType].expense += amount;
+        }
+      });
+
+      Object.keys(byBudget).forEach((key) => {
+        byBudget[key].remaining = byBudget[key].income - byBudget[key].expense;
+      });
+
+      const totalSavings =
+        (byBudget['Savings/Investment']?.remaining ?? 0) +
+        (byBudget['13th month - Savings']?.remaining ?? 0);
+      const amountLeft = totalIncome - totalExpense;
+
+      return { totalIncome, totalExpense, totalSavings, amountLeft, byBudget };
+    }
+
+    function updateDashboardCardsForMonth() {
+      const selectedMonth = filterMonth?.addEventListener('change', () => {
+      updateDashboardCardsForMonth();
+      renderTransactions();
+    });
+      const scopedTx = selectedMonth === 'ALL'
+        ? allTransactions
+        : allTransactions.filter((tx) => String(tx.date || '').slice(0, 7) === selectedMonth);
+
+      const stats = computeStatsForTransactions(scopedTx);
+
+      const amountEl = document.getElementById('amount-left');
+      const incomeEl = document.getElementById('total-income');
+      const expenseEl = document.getElementById('total-expense');
+      const savingsEl = document.getElementById('total-savings');
+      const headingEl = amountEl?.parentElement;
+
+      if (headingEl && headingEl.firstChild && headingEl.firstChild.nodeType === Node.TEXT_NODE) {
+        headingEl.firstChild.textContent = selectedMonth === 'ALL'
+          ? 'Current Amount Left: '
+          : `Amount Left (${selectedMonth}): `;
+      }
+
+      if (amountEl) amountEl.textContent = formatMoney(stats.amountLeft);
+      if (incomeEl) incomeEl.textContent = formatMoney(stats.totalIncome);
+      if (expenseEl) expenseEl.textContent = formatMoney(stats.totalExpense);
+      if (savingsEl) savingsEl.textContent = formatMoney(stats.totalSavings);
+
+      renderBudgetBreakdown(stats.byBudget);
+    }
+    
     function renderBudgetBreakdown(byBudget = {}) {
       const container = document.getElementById('budgetBreakdown');
       container.innerHTML = '';
@@ -510,6 +582,8 @@
         if (expenseEl) expenseEl.textContent = formatMoney(data.totalExpense);
         if (savingsEl) savingsEl.textContent = formatMoney(data.totalSavings);
         updatedEl.textContent = new Date(data.updatedAt).toLocaleString();
+        syncMonthOptions(allTransactions);
+        updateDashboardCardsForMonth();
         renderBudgetBreakdown(currentByBudget);
         updateRealignHint();
 
